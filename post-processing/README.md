@@ -7,33 +7,32 @@ Turns weed detections on an orthomosaic into the two things the DJI controller l
 | `DJI/Rx/<name>_Rx.tif` + `.tfw` | Prescription map: single-band float32 GeoTIFF, spray rate per pixel (0 = no spray) | steps 2 → 3 → 4 |
 | `DJI/ShapeFile/<name>_Boundary.shp` (+ `.shx .dbf .prj .cpg`) | Field boundary polygon | step 1 |
 
-The layout copies the known-good example in [reference/DJI/](reference/DJI/), which was exported from Pix4Dfields.
+The pipeline packages both outputs in the directory structure expected by DJI controllers.
 
 ## Folder contents
 
-```
+```text
 post-processing/
-├── run_pipeline.py                  # one command for steps 1–4, packages the DJI/ folder
-├── requirements.txt
-├── scripts/
-│   ├── generate_boundary.py             # 1a  boundary traced automatically from the orthomosaic
-│   ├── generate_simplified_boundary.py  # 1b  boundary drawn by clicking corners (interactive window)
-│   ├── coco_to_shapefile.py             # 2   COCO detections JSON  → weed polygons .shp
-│   ├── create_prescription_map.py       # 3   weed polygons         → full-resolution Rx GeoTIFF
-│   └── resize_prescription_map.py       # 4   full-resolution Rx    → controller-sized Rx GeoTIFF
-├── reference/DJI/                   # Pix4Dfields example the controller accepts (Rx/ + ShapeFile/)
-└── examples/QLD_Stinkweed/          # your earlier run (May 2024)
-    ├── detections/coco.json                    # SAHI output, 309 boxes (Weed/Crop/Vegetation)
-    ├── detections/stinkweed_map_shapefile/     # the 244 weed polygons made from it
-    └── DJI/Rx/prescription_map_stinkweed_resized.tif/.tfw   # your final Rx map (rate 70)
-        DJI/ShapeFile/field_boundary.*                       # your hand-drawn boundary
+|-- run_pipeline.py                  # runs steps 1-4 and packages the DJI folder
+|-- requirements.txt
+|-- scripts/
+|   |-- generate_boundary.py         # 1a  trace a boundary from the orthomosaic
+|   |-- generate_simplified_boundary.py  # 1b  draw a boundary interactively
+|   |-- coco_to_shapefile.py         # 2   COCO detections to weed polygons
+|   |-- create_prescription_map.py   # 3   weed polygons to full-resolution Rx map
+|   `-- resize_prescription_map.py   # 4   full-resolution to controller-sized Rx map
+|-- examples/                        # optional local inputs; ignored by Git
+|-- outputs/                         # generated results; ignored by Git
+`-- reference/                       # optional local comparison data; ignored by Git
 ```
 
 Every script works on its own (`python scripts/<name>.py --help`) and can also be imported by `run_pipeline.py`.
 
-**Not included in this folder:**
-- **Detection** stays in [../SpatialNetForge/](../SpatialNetForge/) (`SLICE_DET.py` + `job.yaml`). It writes `outputs/<run>/shps/polys_merged.shp`, which can go straight into `--detections`.
-- **The orthomosaic** (`../ortho/data/<field>/map/result.tif`, close to 1 GB) is passed in by path.
+Input imagery and detection results are supplied by path and are not committed with this module:
+
+- `--ortho` accepts the source orthomosaic GeoTIFF.
+- `--detections` accepts either COCO JSON detections or an existing georeferenced weed-polygon shapefile.
+- The detections and boundary must use the same source imagery as the orthomosaic.
 
 ## Setup
 
@@ -47,9 +46,9 @@ conda activate weed-post
 From inside `post-processing/`:
 
 ```sh
-python run_pipeline.py --name <FieldName> \
-    --ortho ../ortho/data/<field>/map/result.tif \
-    --detections <coco.json  or  polys_merged.shp> \
+python run_pipeline.py --name field \
+    --ortho path/to/orthomosaic.tif \
+    --detections path/to/detections.json \
     --draw_boundary \
     --rate 50 --resolution 0.000005
 ```
@@ -61,56 +60,38 @@ The boundary must come from exactly one of these:
 
 The auto boundary follows the *image* edge, which is usually larger than the field. For spraying, a drawn boundary is tighter.
 
-Output goes to `outputs/<FieldName>/`. **Copy `DJI/Rx/` and `DJI/ShapeFile/` to the controller.** The run ends with a summary that compares the output with the reference and warns about a wrong CRS, a boundary outside the map, or an empty map.
-
-### Reproduce your QLD Stinkweed result
-
-```sh
-python run_pipeline.py --name QLD_Stinkweed \
-    --ortho ../ortho/data/Stinkweed/map/result.tif \
-    --detections examples/QLD_Stinkweed/detections/coco.json --categories Weed --max_area 100000000 \
-    --boundary examples/QLD_Stinkweed/DJI/ShapeFile/field_boundary.shp \
-    --rate 70 --resolution 0.000005
-```
-
-Tested: this reproduces `examples/QLD_Stinkweed/DJI/Rx/prescription_map_stinkweed_resized.tif` **pixel for pixel** (965×612) in about 30 s. The only difference is the half-pixel `.tfw` correction described below.
+Output goes to `outputs/<name>/`. Copy `DJI/Rx/` and `DJI/ShapeFile/` from that directory to the controller. The run ends with a summary and warns about a wrong CRS, a boundary outside the map, or an empty map.
 
 ## Options worth knowing
 
 | Option | Meaning |
 |---|---|
-| `--rate` | Spray rate written into weed pixels. Your QLD run used **70**; the reference uses 20 and 50. |
-| `--resolution` | Rx pixel size in CRS units (degrees for EPSG:4326). `0.000005` is about 0.5 m (your run); `0.0000084` is about 0.9 m (the reference). Prefer this over `--scale`. |
-| `--scale` | Multiplies the orthomosaic pixel size instead. Your orthomosaic pixels aren't square, so this gives non-square Rx pixels. |
-| `--resample` | `nearest` (default, as before) can drop small weeds when downsizing. `max` marks a pixel as sprayed if any weed falls in it (safer coverage). |
-| `--categories` / `--max_area` | COCO filtering. Your run kept `Weed` and dropped one huge box (area > 1e8 px). |
+| `--rate` | Spray rate written into weed pixels. Choose a value suitable for the application and controller. |
+| `--resolution` | Rx pixel size in CRS units. For geographic coordinates, the unit is degrees. This overrides `--scale`. |
+| `--scale` | Multiplies the source pixel size when `--resolution` is not provided. |
+| `--resample` | `nearest` keeps one sample per output pixel. `max` marks a pixel as sprayed if any source weed pixel falls inside it. |
+| `--categories` / `--max_area` | Filters COCO detections by category name and maximum bounding-box area. |
 
 ## Running the steps one by one
 
 ```sh
-python scripts/generate_simplified_boundary.py --tif_path ORTHO.tif --shp_path out/field_boundary.shp
-#   or: python scripts/generate_boundary.py --geotiff_path ORTHO.tif --shp_path out/field_boundary.shp
-python scripts/coco_to_shapefile.py --coco_path coco.json --geotiff_path ORTHO.tif --shp_path out/weeds.shp --categories Weed
-python scripts/create_prescription_map.py --shp_path out/weeds.shp --tif_path ORTHO.tif --spraying_rate 50 --out_path out/rx_full.tif
-python scripts/resize_prescription_map.py -i out/rx_full.tif -o out/DJI/Rx/Field_Rx.tif --resolution 0.000005
+python scripts/generate_simplified_boundary.py --tif_path path/to/orthomosaic.tif --shp_path outputs/field_boundary.shp
+# or: python scripts/generate_boundary.py --geotiff_path path/to/orthomosaic.tif --shp_path outputs/field_boundary.shp
+python scripts/coco_to_shapefile.py --coco_path path/to/detections.json --geotiff_path path/to/orthomosaic.tif --shp_path outputs/weeds.shp --categories Weed
+python scripts/create_prescription_map.py --shp_path outputs/weeds.shp --tif_path path/to/orthomosaic.tif --spraying_rate 50 --out_path outputs/prescription_map_full.tif
+python scripts/resize_prescription_map.py -i outputs/prescription_map_full.tif -o outputs/DJI/Rx/field_Rx.tif --resolution 0.000005
 ```
 
-## What changed from the original scripts
+## Implementation details
 
-The originals are untouched in `../ortho/` and `../SpatialNetForge/`.
+- GDAL writes the `.tfw` world files using pixel-centre coordinates.
+- The full-resolution intermediate map uses lossless DEFLATE compression to reduce storage and memory pressure.
+- The final controller map is an uncompressed, single-band float32 GeoTIFF with an accompanying world file.
+- Automatic boundary generation closes polygon rings, skips invalid contours, keeps the largest outline by default, and simplifies it using `--simplify_px`.
+- COCO conversion can filter detections by category and bounding-box area while preserving `Category` and `Confidence` attributes.
 
-- **`.tfw` world files are now written by GDAL.** The old hand-written ones gave the *corner* of the top-left pixel. The standard, which the DJI reference follows byte for byte, is the *centre*. Old maps were shifted by half a pixel, about 0.25 m at 0.5 m pixels.
-- **The full-resolution map is DEFLATE-compressed** (lossless): 4 MB instead of 3.4 GB, and it uses much less RAM. The final Rx map is still uncompressed, like the reference.
-- **`generate_boundary.py` fixes:**
-  - The old output had unclosed polygon rings, so GIS readers rejected it.
-  - It now keeps only the largest outline.
-  - It simplifies the outline from about 57,000 vertices to a few dozen (`--simplify_px`, default 50).
-- **`coco_to_shapefile.py`** takes paths as arguments instead of hard-coded values, filters by category and area, and keeps `Category`/`Confidence` columns.
-- **`generate_simplified_boundary.py`** no longer crashes when you click outside the image.
-- **Arguments:** `--out_dir` is now `--shp_path` / `--out_path` (full file paths). `resize -o` is also a full `.tif` path.
+## Controller compatibility
 
-## Open questions
-
-- Nothing in the project confirms that one of *your* Rx maps was ever loaded on the controller. Only the Pix4Dfields reference is known to work. The new output has the same format (float32, single band, EPSG:4326, uncompressed, `.tfw`).
-- The reference boundary has `height`, `line_space` and `name` attributes (Pix4Dfields). Yours has only `dummy`/`ID`. It's unknown whether the controller needs them.
-- The reference Rx map's extent is clipped to the boundary; this pipeline's covers the whole orthomosaic.
+- Confirm the coordinate reference system, pixel resolution, spray-rate values, and required boundary attributes for the target controller and mission.
+- The generated Rx map covers the orthomosaic extent; it is not clipped to the field boundary.
+- Inspect the generated files in GIS software before loading them onto operational equipment.
