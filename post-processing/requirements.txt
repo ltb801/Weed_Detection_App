@@ -1,0 +1,9 @@
+# Install GDAL/rasterio/geopandas from conda-forge on Windows (pip wheels for GDAL are unreliable):
+#   conda create -n weed-post -c conda-forge python=3.10 gdal rasterio geopandas shapely opencv matplotlib numpy
+gdal
+rasterio
+geopandas
+shapely
+numpy
+opencv-python
+matplotlib

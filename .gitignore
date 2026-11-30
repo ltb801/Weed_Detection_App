@@ -23,6 +23,9 @@ env/
 logs/
 results/
 data/output/
+post-processing/examples/
+post-processing/outputs/
+post-processing/reference/
 
 # OS metadata
 Thumbs.db
