@@ -5,14 +5,6 @@ The black (value 0/1) area around a DJI Terra orthomosaic is treated as "outside
 field". The outline of everything else is saved as a polygon shapefile in the
 orthomosaic's CRS.
 
-Originally: ortho/generate_boundary.py
-Changes:   polygon rings are now closed (the old output was rejected by GIS readers),
-           contours with fewer than 3 points are skipped, only the largest outline
-           is kept unless --keep_all is given, and the outline is simplified
-           (--simplify_px, default 50 px, about 0.7 m at 1.3 cm/px). Reading/writing now uses rasterio and
-           geopandas (like the other scripts) instead of GDAL's ReadAsArray, which
-           breaks when GDAL and NumPy versions don't match.
-
 Usage:
     python generate_boundary.py --geotiff_path path/to/orthomosaic.tif \
                                 --shp_path outputs/field_boundary.shp
