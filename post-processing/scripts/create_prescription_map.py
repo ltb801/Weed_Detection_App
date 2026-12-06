@@ -5,17 +5,6 @@ Every pixel touched by a weed polygon gets the spraying rate; all other pixels a
 The output is a single-band float32 GeoTIFF on the same grid as the orthomosaic,
 plus a .tfw world file.
 
-Originally: SpatialNetForge/create_prescription_map.py
-Changes:   - .tfw is written by GDAL (TFW=YES). The old hand-written .tfw used the corner
-             of the top-left pixel; world files (and the DJI reference) use its centre,
-             so old maps were shifted by half a pixel.
-           - Output is DEFLATE-compressed (lossless). Your last uncompressed full-res
-             map was 3.4 GB; this one is a few MB. The final, resized Rx map
-             (step 4) is still written uncompressed, like the reference.
-           - Uses far less memory (no longer reads the image band or builds int64 arrays).
-           - Weed polygons are reprojected to the orthomosaic CRS if they differ.
-           - --out_dir is now --out_path (a .tif path) and the rate may be a decimal.
-
 Usage:
     python create_prescription_map.py --shp_path outputs/weeds.shp \
         --tif_path path/to/orthomosaic.tif \
