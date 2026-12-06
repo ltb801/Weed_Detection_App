@@ -4,14 +4,6 @@ Step 2 - Convert detection results (COCO JSON) into a georeferenced weed shapefi
 Each COCO bounding box [x_min, y_min, width, height] (pixels on the orthomosaic) is
 turned into a polygon in the orthomosaic's CRS.
 
-Originally: SpatialNetForge/coco_to_shapefile.py
-Changes:   paths are now command-line arguments instead of hard-coded, and the class /
-           max-area filtering you previously did by hand (gui/main.py) is built in.
-           The output keeps Category and Confidence columns.
-
-Skip this step if you ran SpatialNetForge/SLICE_DET.py: its polys_merged.shp is
-already a georeferenced weed shapefile.
-
 Usage:
     python coco_to_shapefile.py --coco_path path/to/detections.json \
                                 --geotiff_path path/to/orthomosaic.tif \
