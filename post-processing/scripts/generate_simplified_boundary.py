@@ -4,10 +4,6 @@ Step 1b - Draw a simplified field boundary by clicking on the orthomosaic.
 A downscaled preview of the GeoTIFF opens in a window. Click the corners of the field
 in order, then close the window; the clicked points become one polygon shapefile.
 
-Originally: ortho/generate_simplified_boundary.py (same idea as gui/src/boundary/generate_boundary.py)
-Changes:   clicks outside the image are ignored instead of crashing, and --out_dir is
-           now --shp_path (a .shp file path).
-
 Usage:
     python generate_simplified_boundary.py --tif_path path/to/orthomosaic.tif \
                                            --shp_path outputs/field_boundary.shp --scale 10
