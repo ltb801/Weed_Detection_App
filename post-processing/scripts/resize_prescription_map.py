@@ -4,14 +4,6 @@ Step 4 - Downsample the prescription map to a size the DJI controller can handle
 The geographic extent is kept; pixels get bigger. Output is an uncompressed float32
 GeoTIFF + .tfw, the same format as reference/DJI/Rx/<name>_Rx.tif.
 
-Originally: SpatialNetForge/resize_prescription_map.py
-Changes:   - .tfw is written by GDAL (TFW=YES), matching the reference byte-for-byte
-             (the old hand-written one was half a pixel off).
-           - New --resolution option sets the output pixel size directly, in CRS units
-             (degrees for EPSG:4326). Your last Rx map used 0.000005 (about 0.5 m);
-             the Pix4Dfields reference uses about 0.0000084 (about 0.9 m).
-           - -o is now the full output path (.tif).
-
 Resampling: 'nearest' (default, as before) keeps one sample per output pixel, so very
 small weeds can disappear at large scales. 'max' marks an output pixel as sprayed if
 any weed pixel falls inside it.
